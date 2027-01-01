@@ -1,0 +1,10 @@
+{
+  "rules": {
+    "spese": {
+      "$codice": {
+        ".read": "$codice.length >= 24",
+        ".write": "$codice.length >= 24"
+      }
+    }
+  }
+}

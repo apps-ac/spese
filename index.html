@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<title>Spese di casa</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff"><meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Spese">
+<link rel="apple-touch-icon" href="icona-180.png"><link rel="icon" href="icona-192.png"><link rel="manifest" href="manifest.webmanifest">
+<style>
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(barlow-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(barlow-condensed-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:light;--bg:#fff;--ink:#161512;--soft:#5a5a57;--line:#dededb;--pan:#f4f4f2;--tag:#ffd60a;--tink:#161512;--red:#c8201a}
+*{box-sizing:border-box;min-width:0}
+body{color-scheme:light;margin:0;background:var(--bg);color:var(--ink);font:500 18px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:100px}
+h1,h2,p{margin:0}h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:32px 0 12px}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;min-height:48px;border:0;background:none;border-radius:10px}
+input,textarea{width:100%;min-height:52px;padding:10px 14px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}[hidden]{display:none!important}button:disabled{opacity:.4}input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
+.w{max-width:860px;margin:auto;padding-inline:max(16px,3vw)}
+.big{background:var(--ink);color:var(--bg);font-weight:700;padding:12px 22px;width:100%}.sec{border:2px solid var(--ink);font-weight:600;padding:10px 20px}
+.note{color:var(--soft);font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border:2px solid var(--line);padding:6px 16px;font-weight:600}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.lk{font-weight:600;text-decoration:underline;text-underline-offset:4px;padding:0 4px}
+#home{position:fixed;inset:0;z-index:5;background:#fff;display:flex;flex-direction:column;height:100dvh}
+.cv{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.cv h1{font:700 clamp(46px,13vw,84px)/.95 "Barlow Condensed",sans-serif;text-align:center}
+.sco .sm{justify-content:center;color:var(--soft);padding-bottom:8px}
+.tocca{font-weight:600;font-size:20px;min-height:52px}
+.fess{flex:none;width:min(400px,92vw);height:20px;border-radius:10px;background:var(--ink);margin-top:auto}#cA::before{content:"";flex:none;height:20px}#cA .tocca{flex:none;margin-bottom:auto}#cA .sco{flex:none}
+.sco{width:min(340px,80vw);margin-top:-10px;filter:drop-shadow(0 8px 14px #0003)}
+.sco>div{background:linear-gradient(#cfcfca,#fff 34px);padding:42px 24px 34px;clip-path:polygon(0 0,100% 0,100% calc(100% - 11px),95% 100%,90% calc(100% - 11px),85% 100%,80% calc(100% - 11px),75% 100%,70% calc(100% - 11px),65% 100%,60% calc(100% - 11px),55% 100%,50% calc(100% - 11px),45% 100%,40% calc(100% - 11px),35% 100%,30% calc(100% - 11px),25% 100%,20% calc(100% - 11px),15% 100%,10% calc(100% - 11px),5% 100%,0 calc(100% - 11px))}
+.sco h1{font-size:54px;margin-bottom:16px}.sco p{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.sco p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sco .t{border-top:2px dashed var(--ink);margin-top:10px;padding-top:10px;font:700 32px/1.1 "Barlow Condensed",sans-serif}
+.bc{height:48px;margin-top:16px;background:repeating-linear-gradient(90deg,var(--ink) 0 3px,#fff 3px 5px,var(--ink) 5px 6px,#fff 6px 10px,var(--ink) 10px 12px,#fff 12px 13px,var(--ink) 13px 17px,#fff 17px 20px)}
+</style>
+<div id="home">
+<div class="cv" id="cA" style="padding-top:env(safe-area-inset-top,0px)"><div class="fess"></div><div class="sco"><div><h1>Spese di casa</h1><div id="sr"></div><div class="bc"></div></div></div><button class="tocca">Tocca per entrare</button></div>
+</div>
+
+<style>
+header{background:var(--bg);color:var(--ink);padding:calc(10px + env(safe-area-inset-top,0px)) 0 14px;border-bottom:2px solid var(--line)}
+header .top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:16px}
+header h1{font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.mese{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+.mese button{width:56px;height:56px;border:2px solid var(--line);display:grid;place-items:center}.mese svg{width:26px}
+.mese b{font:700 34px/1 "Barlow Condensed",sans-serif;text-align:center}
+.tot{font:700 clamp(68px,19vw,132px)/.95 "Barlow Condensed",sans-serif;text-align:center;margin-top:12px;font-variant-numeric:tabular-nums}
+.tot small{font-size:.45em;vertical-align:.75em;margin-left:.1em}
+#sub{text-align:center}
+</style>
+<header><div class="w">
+<div class="top"><button id="casa" class="lk" style="text-decoration:none"><h1>Spese di casa</h1></button><button id="imposta" class="lk">Impostazioni</button></div>
+<div id="testa">
+<div class="mese"><button id="prev" aria-label="Mese precedente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M15 4 7 12l8 8"/></svg></button><b id="mese">Gennaio 2026</b><button id="next" aria-label="Mese successivo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m9 4 8 8-8 8"/></svg></button></div>
+<div class="tot" id="tot" aria-live="polite"></div><p id="sub"></p>
+<p id="stato" class="note" style="text-align:center" role="status"></p></div>
+</div></header>
+
+<style>
+main{padding-top:20px}
+#cerca{margin:12px 0 4px}
+.g{font-weight:700;color:var(--soft);margin:20px 0 2px;font-size:16px}
+.r{display:flex;width:100%;align-items:center;gap:12px;text-align:left;padding:10px 0;border-bottom:1px solid var(--line);border-radius:0;min-height:64px}
+.r span{flex:1;font-weight:600;font-size:20px;line-height:1.2;overflow-wrap:anywhere}.r small{display:block;font-weight:500;font-size:16px;color:var(--soft)}
+.r b{font:700 27px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{margin-bottom:16px}.bar div{display:flex;justify-content:space-between;gap:12px;font-weight:600}.bar b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar i{display:block;height:20px;background:var(--tag);border-radius:3px;margin-top:5px;min-width:3px}
+.ok,.ko{padding:12px 16px;border-radius:10px;margin:14px 0;font-weight:600}.ok{background:var(--pan)}.ko{background:var(--red);color:var(--bg)}
+#v-imp .l{display:block;font-weight:600;margin:18px 0 6px}#v-imp input+button{margin-top:10px}
+#nota{min-height:200px;line-height:1.5}
+#out{margin:0 0 12px;padding:16px;border:2px solid var(--line);border-radius:10px;max-height:460px;overflow:auto;white-space:pre;font:600 13px/1.55 -apple-system,system-ui,sans-serif;user-select:text;-webkit-user-select:text}
+</style>
+<main class="w">
+<section id="v-spese">
+<button class="big" id="add">Aggiungi una spesa</button>
+<input id="cerca" type="search" placeholder="Cerca negozio o voce" aria-label="Cerca">
+<div class="chips" id="filtri" style="margin-top:10px"></div>
+<div id="lista"></div>
+<p class="note" style="margin-top:20px">Tocca una spesa per correggerla o eliminarla.</p>
+</section>
+<section id="v-riep" hidden><h2>Dove vanno i soldi</h2><div id="bcat"></div><h2>Per negozio o voce</h2><div id="bneg"></div><h2 id="tanno"></h2><div id="bmesi"></div></section>
+<section id="v-nota" hidden><h2>Incolla la nota dell'iPad</h2>
+<p class="note" style="margin-bottom:12px">Una riga per spesa: giorno, mese, voce, importo. Le spese già presenti non vengono ripetute.</p>
+<textarea id="nota" aria-label="Testo della nota" spellcheck="false" placeholder="SPESE 2026&#10;5 GENNAIO PANE.........3,50"></textarea>
+<div id="annoR" hidden><label for="anno" style="display:block;font-weight:600;margin:12px 0 6px">Nella nota manca l'anno. Quale uso?</label><input id="anno" inputmode="numeric" maxlength="4" style="width:130px"></div>
+<button class="big" id="importa" style="margin-top:12px"></button><div id="esito"></div></section>
+<section id="v-esp" hidden><h2>Esporta</h2>
+<div class="chips" id="per"></div><p id="espinfo" style="margin:14px 0"></p>
+<pre id="out" tabindex="0" aria-label="Spese in formato nota"></pre>
+<button class="big" id="copia">Copia la nota</button> <button class="sec" id="cond" style="margin-top:10px" hidden>Condividi la nota</button>
+<p class="note" style="margin:10px 0 14px">Poi apri Note sull'iPad, crea una nota e incolla.</p>
+<button class="sec" id="csv">Scarica per Excel (CSV)</button>
+</section>
+<section id="v-imp" hidden><h2>Sincronizzazione</h2><p id="sstato" class="ok" role="status"></p>
+<div id="nocol"><label for="linkin" class="l">Hai già il link dell'altro dispositivo?</label><input id="linkin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Incolla qui il link"><button class="big" id="unisci">Collega</button>
+<label for="dburl" class="l">È il primo dispositivo?</label><input id="dburl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Indirizzo del database Firebase"><button class="sec" id="attiva">Attiva</button>
+<p id="cerr" class="ko" hidden></p></div>
+<div id="sicol" hidden><p>Apri il link sull'altro dispositivo, oppure incollalo lì in Impostazioni.</p><div class="chips" style="margin:12px 0"><button id="copial">Copia il link</button><button id="condl">Condividi il link</button><button id="stacca">Scollega</button></div><p class="note">Chi ha il link vede e modifica le spese: dallo solo a chi serve.</p></div>
+<h2>Copia di sicurezza</h2><div class="chips"><button id="bkp">Salva una copia</button><button id="rip">Recupera da una copia</button></div><input id="file" type="file" accept=".json,application/json" hidden>
+<h2>App</h2><p id="ver"></p><button class="sec" id="agg" style="margin-top:10px">Aggiorna app</button></section>
+</main>
+
+<style>
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:2px solid var(--ink);padding-bottom:env(safe-area-inset-bottom,0px);z-index:2}
+nav div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding-block:8px;padding-inline:8px}
+nav button{font-weight:600;font-size:17px;min-height:54px}nav [aria-current=true]{background:var(--tag);color:var(--tink)}
+dialog{border:0;padding:20px;width:min(540px,100%);max-width:100%;max-height:94dvh;overflow:auto;background:var(--bg);color:var(--ink);border-radius:16px}dialog::backdrop{background:#000a}
+dialog h2{margin-top:0}dialog label,dialog p.l{display:block;font-weight:600;margin:14px 0 6px}
+#imp{font:700 46px/1 "Barlow Condensed",sans-serif;text-align:right}
+.az{display:grid;gap:10px;margin-top:20px}#del{color:var(--red);border-color:var(--red)}
+#toast{position:fixed;inset:auto 16px 92px;max-width:520px;margin:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 18px;display:flex;align-items:center;justify-content:space-between;z-index:3;min-height:60px;font-weight:600}#undo{background:var(--tag);color:var(--tink);padding:0 18px;font-weight:700}
+</style>
+<nav aria-label="Sezioni"><div class="w" id="nav"></div></nav>
+<div id="toast" role="status" hidden><span id="tmsg"></span><button id="undo">Annulla</button></div>
+<dialog id="dlg" aria-labelledby="dt"><form id="f" novalidate>
+<h2 id="dt">Nuova spesa</h2>
+<label for="imp">Quanto</label><input id="imp" inputmode="decimal" placeholder="0,00" autocomplete="off">
+<label for="nome">Dove o cosa</label><div class="chips" id="rapidi" style="margin-bottom:8px"></div><input id="nome" autocomplete="off" placeholder="Es. Iper">
+<p class="l">Categoria</p><div class="chips" id="cats"></div>
+<input id="ncat" placeholder="Oppure scrivi una nuova categoria" aria-label="Nuova categoria" style="margin-top:8px">
+<label for="data">Giorno</label><input id="data" type="date">
+<p id="err" class="ko" hidden></p>
+<div class="az"><button class="big" type="submit">Salva</button><button class="sec" type="button" id="del">Elimina</button><button type="button" id="chiudi">Chiudi</button></div>
+</form></dialog>
+
+<script src="app.js"></script>
+</body></html>
