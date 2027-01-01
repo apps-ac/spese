@@ -1,6 +1,6 @@
 # Spese di casa
 
-Versione 1.1.1
+Versione 1.2.0
 
 App per segnare le spese di casa su iPad e iPhone, con sincronizzazione in diretta e uso senza internet.
 
@@ -29,6 +29,8 @@ Nei file non c'è nessuna spesa e nessun indirizzo di database: stanno solo sui 
 Il codice si toglie da solo dall'indirizzo dopo l'apertura. Se l'app è già sulla schermata Home, incolla il link in Impostazioni.
 
 Chi ha il link vede e modifica le spese: non va pubblicato.
+
+I dati nel database sono cifrati (`Cif` in `app.js`): la chiave si ricava dal codice del link, che non arriva al database. Quelli in chiaro delle versioni fino alla 1.1.1 vengono presi, rimandati cifrati e poi tolti dal vecchio posto. Tutti i dispositivi devono avere la stessa versione.
 
 ## Regole di lavoro
 

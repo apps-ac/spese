@@ -1,5 +1,5 @@
 // Prima la rete (cosi gli aggiornamenti arrivano subito), senza internet la copia salvata.
-const V='spese-di-casa-1.1.1';
+const V='spese-di-casa-1.2.0';
 const F=['./','index.html','app.js','manifest.webmanifest','icona-180.png','icona-192.png','icona-512.png','barlow-latin-500-normal.woff2','barlow-latin-600-normal.woff2','barlow-latin-700-normal.woff2','barlow-condensed-latin-700-normal.woff2'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('spese-di-casa-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));

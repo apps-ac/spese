@@ -1,5 +1,5 @@
 'use strict';
-const VERSIONE='1.1.1';
+const VERSIONE='1.2.0';
 const $=i=>document.getElementById(i),K='spese-di-casa-v1',KC='spese-di-casa-collegamento';
 const M='gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre'.split(' ');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -70,34 +70,65 @@ function nuove(){const r=leggi($('nota').value,+$('anno').value||new Date().getF
 
 const conLimite=(u,o,ms)=>{const c=new AbortController,t=setTimeout(()=>c.abort(),ms);return fetch(u,{...o,signal:c.signal}).finally(()=>clearTimeout(t))};
 
+/* ---------- Cifratura ----------
+   Dal codice del link si ricavano tre cose diverse: la stanza (unica a vedersi nel database), la chiave dei dati (AES-GCM) e quella dei nomi delle voci (HMAC).
+   Il codice non arriva mai al database. Ogni voce: nome = impronta del percorso, valore = "1" + base64(iv + [percorso, dati] cifrati). */
+const Cif={te:new TextEncoder(),
+  hex:b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''),
+  async chiavi(c){const s=crypto.subtle,h=x=>s.digest('SHA-256',this.te.encode(`spese-${x}/${c}`));
+    return{c,stanza:this.hex(await h('stanza')).slice(0,40),dati:await s.importKey('raw',await h('dati'),'AES-GCM',false,['encrypt','decrypt']),nomi:await s.importKey('raw',await h('nomi'),{name:'HMAC',hash:'SHA-256'},false,['sign'])}},
+  async nome(k,p){return this.hex(await crypto.subtle.sign('HMAC',k.nomi,this.te.encode(p))).slice(0,40)},
+  async chiudi(k,p,r){const n=await this.nome(k,p),iv=crypto.getRandomValues(new Uint8Array(12)),x=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:this.te.encode(n)},k.dati,this.te.encode(JSON.stringify([p,r]))));
+    return[n,'1'+btoa(String.fromCharCode(...iv,...x))]},
+  async apri(k,n,v){try{if(typeof v!=='string'||v[0]!=='1')return null;const b=Uint8Array.from(atob(v.slice(1)),c=>c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData:this.te.encode(n)},k.dati,b.subarray(12))))}catch{return null}}};
+
 /* ---------- Sincronizzazione (Firebase Realtime Database) ---------- */
-const Sinc={col:null,es:null,pronto:false,stato:'',tentativo:0,battito:0,inVolo:false,
+const Sinc={col:null,es:null,pronto:false,stato:'',tentativo:0,battito:0,inVolo:false,k:null,vecchi:[],giro:0,coda:Promise.resolve(),
   init(){try{const c=JSON.parse(localStorage.getItem(KC));if(c&&this.url(c.u)&&/^[a-z0-9]{24,64}$/.test(c.c))this.col=c}catch{}
     addEventListener('online',()=>this.apri());addEventListener('offline',()=>{this.chiudi();this.di('In attesa di internet')});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)this.apri()});
     setInterval(()=>{if(this.col&&!document.hidden&&Date.now()-this.battito>75000)this.apri()},20000);this.apri()},
   url(s){try{const u=new URL(String(s).trim()),loc=u.hostname==='localhost'&&location.hostname==='localhost';return loc||u.protocol==='https:'&&/\.(firebasedatabase\.app|firebaseio\.com)$/.test(u.hostname)?u.origin:''}catch{return''}},
-  base(){return`${this.col.u}/spese/${this.col.c}.json`},
+  base(){return`${this.col.u}/spese/${this.k.stanza}.json`},
+  baseV(){return`${this.col.u}/spese/${this.col.c}.json`}, // posto delle versioni fino alla 1.1.1, in chiaro
   di(s){this.stato=s;mostraStato()},
-  chiudi(){clearTimeout(this.tentativo);this.es?.close();this.es=null;this.pronto=false},
-  apri(){this.chiudi();if(rotto!==null)return;if(!this.col)return this.di('');if(!navigator.onLine)return this.di('In attesa di internet');
-    this.battito=Date.now();this.di('Collegamento in corso');const es=this.es=new EventSource(this.base());
-    const ric=e=>{if(es!==this.es)return;this.battito=Date.now();let o;try{o=JSON.parse(e.data)}catch{return}if(!o)return;const iniz=!this.pronto&&e.type==='put'&&o.path==='/';this.unisci(o.path,o.data,iniz);if(iniz){this.pronto=true}this.manda()};
+  chiudi(){this.giro++;clearTimeout(this.tentativo);this.es?.close();this.es=null;this.pronto=false},
+  async apri(){this.chiudi();if(rotto!==null)return;if(!this.col)return this.di('');if(!navigator.onLine)return this.di('In attesa di internet');
+    this.battito=Date.now();this.di('Collegamento in corso');const g=this.giro,c=this.col;this.vecchi=[];this.coda=Promise.resolve();
+    if(this.k?.c!==c.c){let k;try{k=await Cif.chiavi(c.c)}catch{if(g===this.giro)this.di('Cifratura non disponibile su questo browser');return}if(g!==this.giro)return;this.k=k}
+    const es=this.es=new EventSource(this.base());
+    const ric=e=>{if(es!==this.es)return;this.battito=Date.now();let o;try{o=JSON.parse(e.data)}catch{return}if(!o)return;
+      this.coda=this.coda.then(async()=>{const arr=await this.decifra(o.path,o.data);if(es!==this.es)return;
+        if(this.pronto||e.type!=='put'||o.path!=='/')this.unisci(arr,false);
+        else{let v;try{v=await this.leggiV()}catch{return this.errore(es)}if(es!==this.es)return;this.travasa(arr,v);this.pronto=true}
+        this.manda()}).catch(()=>this.errore(es))};
     es.addEventListener('put',ric);es.addEventListener('patch',ric);es.addEventListener('keep-alive',()=>this.battito=Date.now());
     for(const t of['cancel','auth_revoked'])es.addEventListener(t,()=>this.errore(es));es.onerror=()=>this.errore(es)},
   async errore(es){if(es!==this.es)return;this.chiudi();let m='In attesa di internet';
     try{const r=await conLimite(this.base()+'?shallow=true',{cache:'no-store'},15000);m=r.status===401||r.status===403?'Accesso negato: controlla le regole del database':r.status===404?'Database non trovato: controlla l\'indirizzo':'Collegamento in corso'}catch{}
     if(this.es||!this.col)return;this.di(m);clearTimeout(this.tentativo);this.tentativo=setTimeout(()=>this.apri(),8000)},
-  unisci(path,dati,iniziale){ // porta tutto a "gruppo/id" e tiene la modifica piu recente
-    const arr={},giu=(p,d)=>{const s=p.split('/').filter(Boolean);if(s.length>=2){if(s.length===2)arr[s.join('/')]=d;return}if(d&&typeof d==='object')for(const k in d)giu(s.concat(k).join('/'),d[k])};giu(path,dati);
+  // voci cifrate del database -> {percorso: dati}
+  async decifra(path,dati){const s=path.split('/').filter(Boolean),v=s.length?s.length===1?[[s[0],dati]]:[]:Object.entries(ogg(dati)?dati:{}),arr={};
+    for(const x of await Promise.all(v.map(([n,t])=>Cif.apri(this.k,n,t))))if(Array.isArray(x)&&typeof x[0]==='string')arr[x[0]]=x[1];return arr},
+  // dati in chiaro lasciati dalle versioni vecchie: si leggono a ogni collegamento, si uniscono, si rimandano cifrati e solo dopo si tolgono (pulisci)
+  async leggiV(){const r=await conLimite(this.baseV(),{cache:'no-store'},15000);if(!r.ok)throw 0;const d=await r.json(),v={};
+    if(ogg(d))for(const a in d)if(ogg(d[a]))for(const b in d[a])v[a+'/'+b]=d[a][b];return v},
+  travasa(arr,v){const t={...arr},via=[];for(const p in v){const r=valida(p,v[p]);if(!r)continue;via.push(p);const a=valida(p,arr[p]);
+      t[p]=!a?r:r.u>a.u||r.u===a.u&&JSON.stringify(r)>JSON.stringify(a)?r:a}
+    this.unisci(t,true);for(const p of via)if(JSON.stringify(S.r[p])!==JSON.stringify(valida(p,arr[p])))S.q[p]=1;
+    if(!via.length||salva())this.vecchi=via},
+  async pulisci(){const v=this.vecchi.splice(0,400),b={};for(const p of v)b[p]=null;try{const r=await conLimite(this.baseV()+'?print=silent',{method:'PATCH',body:JSON.stringify(b)},30000);if(!r.ok)this.vecchi=[]}catch{this.vecchi=[]}},
+  unisci(arr,iniziale){ // tiene la modifica piu recente
     let cambi=0;for(const p in arr){const r=valida(p,arr[p]);if(!r)continue;const l=S.r[p];
       if(!l||r.u>l.u||r.u===l.u&&JSON.stringify(r)>JSON.stringify(l)){S.r[p]=r;delete S.q[p];delete S.z[p];cambi++}else if(l.u===r.u)delete S.q[p];else S.q[p]=1}
     if(iniziale)for(const p in S.r)if(!(p in arr))S.q[p]=1;
     salva();if(cambi)disegna()},
   async manda(){if(!this.col)return;if(!this.pronto||this.inVolo)return mostraStato();
-    const ps=Object.keys(S.q).filter(p=>S.r[p]).slice(0,400);if(!ps.length)return this.di('Sincronizzato');
-    this.inVolo=true;this.di('Invio in corso');const b={},c=this.col;for(const p of ps)b[p]=S.r[p];let ok=false;
-    try{const r=await conLimite(this.base()+'?print=silent',{method:'PATCH',body:JSON.stringify(b)},30000);ok=r.ok}catch{}
+    const ps=Object.keys(S.q).filter(p=>S.r[p]).slice(0,400);if(!ps.length){this.di('Sincronizzato');while(this.vecchi.length&&this.pronto&&!Object.keys(S.q).length)await this.pulisci();return}
+    this.inVolo=true;this.di('Invio in corso');const b={},c=this.col,k=this.k;for(const p of ps)b[p]=S.r[p];let ok=false;
+    try{const x=Object.fromEntries(await Promise.all(ps.map(p=>Cif.chiudi(k,p,b[p]))));if(c!==this.col){this.inVolo=false;return}
+      const r=await conLimite(this.base()+'?print=silent',{method:'PATCH',body:JSON.stringify(x)},30000);ok=r.ok}catch{}
     this.inVolo=false;if(c!==this.col)return;
     if(!ok)return this.errore(this.es);
     for(const p of ps)if(S.r[p]?.u===b[p].u)delete S.q[p];salva();this.manda()},
