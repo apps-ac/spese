@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://*.firebasedatabase.app https://*.firebaseio.com; base-uri 'none'; form-action 'none'">
 <title>Spese di casa</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff"><meta name="referrer" content="no-referrer">
@@ -104,7 +105,7 @@ main{padding-top:20px}
 <label for="dburl" class="l">È il primo dispositivo?</label><input id="dburl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Indirizzo del database Firebase"><button class="sec" id="attiva">Attiva</button>
 <p id="cerr" class="ko" hidden></p></div>
 <div id="sicol" hidden><p>Apri il link sull'altro dispositivo, oppure incollalo lì in Impostazioni.</p><div class="chips" style="margin:12px 0"><button id="copial">Copia il link</button><button id="condl">Condividi il link</button><button id="stacca">Scollega</button></div><p class="note">Chi ha il link vede e modifica le spese: dallo solo a chi serve.</p></div>
-<h2>Copia di sicurezza</h2><div class="chips"><button id="bkp">Salva una copia</button><button id="rip">Recupera da una copia</button></div><input id="file" type="file" accept=".json,application/json" hidden>
+<h2>Copia di sicurezza</h2><div class="chips"><button id="bkp">Salva una copia</button><button id="rip">Recupera da una copia</button></div><p id="scarti" class="note" style="margin-top:10px" hidden></p><input id="file" type="file" accept=".json,application/json" hidden>
 <h2>App</h2><p id="ver"></p><button class="sec" id="agg" style="margin-top:10px">Aggiorna app</button></section>
 </main>
 
@@ -130,6 +131,9 @@ dialog h2{margin-top:0}dialog label,dialog p.l{display:block;font-weight:600;mar
 <p id="err" class="ko" hidden></p>
 <div class="az"><button class="big" type="submit">Salva</button><button class="sec" type="button" id="del">Elimina</button><button type="button" id="chiudi">Chiudi</button></div>
 </form></dialog>
+
+<dialog id="rot" aria-labelledby="rt"><h2 id="rt">Dati non leggibili</h2><p>I dati salvati su questo dispositivo sono rovinati. Non è stato cancellato niente: prima salva il file, poi scegli come continuare.</p><p id="rerr" class="ko" role="alert" hidden></p>
+<div class="az"><button class="big" type="button" id="rscar">Salva il file rovinato</button><button class="sec" type="button" id="rcop">Recupera da una copia</button><button class="sec" type="button" id="rnuovo"></button></div></dialog>
 
 <script src="app.js"></script>
 </body></html>

@@ -1,5 +1,5 @@
 'use strict';
-const VERSIONE='1.1.0';
+const VERSIONE='1.1.1';
 const $=i=>document.getElementById(i),K='spese-di-casa-v1',KC='spese-di-casa-collegamento';
 const M='gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre'.split(' ');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -23,16 +23,28 @@ function valida(p,r){if(!r||typeof r!=='object'||!Number.isSafeInteger(r.u))retu
   if(/^c\/[0-9a-f]{2,400}$/.test(p))return t(r.n,80)?{u:r.u,n:r.n}:null;
   if(/^i\/[0-9a-f]{2,400}$/.test(p))return r.x?{u:r.u,x:1}:t(r.k,80)?{u:r.u,k:r.k}:null;
   return null}
-function carica(){S={r:{},q:{}};try{const o=JSON.parse(localStorage.getItem(K));if(o&&o.r){for(const p in o.r){const r=valida(p,o.r[p]);if(r)S.r[p]=r}S.q=o.q||{}}}catch{}}
-function salva(){try{localStorage.setItem(K,JSON.stringify(S));return true}catch{avviso('Memoria piena: modifica non salvata');return false}}
+// rotto: testo salvato che non si riesce a leggere (niente viene sovrascritto finche non si sceglie cosa fare).
+// S.z: singole voci non valide, tenute da parte e incluse nella copia di sicurezza.
+let rotto=null;
+const ogg=o=>!!o&&typeof o==='object'&&!Array.isArray(o),vuoto=()=>({r:{},q:{},z:{}});
+function carica(){S=vuoto();rotto=null;let t=null,o;try{t=localStorage.getItem(K)}catch{}
+  if(t!==null){try{o=JSON.parse(t)}catch{}
+    if(!ogg(o)||!ogg(o.r))rotto=t;
+    else{for(const p in o.r){const r=valida(p,o.r[p]);if(r)S.r[p]=r;else S.z[p]=o.r[p]}
+      if(ogg(o.z))for(const p in o.z)if(!S.r[p]){const r=valida(p,o.z[p]);if(r){S.r[p]=r;S.q[p]=1}else S.z[p]=o.z[p]}
+      if(ogg(o.q))for(const p in o.q)if(S.r[p])S.q[p]=1}}
+  }
+function salva(){if(rotto!==null)return false;try{localStorage.setItem(K,JSON.stringify(S));return true}catch{avviso('Memoria piena: modifica non salvata');return false}}
 const spese=()=>{const a=[];for(const p in S.r)if(p[0]==='v'&&!S.r[p].x)a.push({id:p.slice(2),...S.r[p]});return a};
 const categorie=()=>{const c=[...BASE];for(const p in S.r)if(p[0]==='c'&&!c.some(z=>z.toLowerCase()===S.r[p].n.toLowerCase()))c.push(S.r[p].n);return c};
 const categ=n=>{const i=S.r['i/'+esa(n)];return i&&!i.x?i.k:BASE[(REG.find(r=>r[0].test(n))||[0,5])[1]]};
 let prima=null;
-function scrivi(m){ // m: {percorso: dati}. Ritorna i valori di prima, per "Annulla".
-  const v={};for(const p in m){v[p]=S.r[p]||null;S.r[p]={...m[p],u:Math.max(Date.now(),(S.r[p]?.u||0)+1)};S.q[p]=1}salva();Sinc.manda();return v}
-function cambia(msg,m){prima=scrivi(m);disegna();avviso(msg,true)}
-function annulla(){if(!prima)return;const m={};for(const p in prima)m[p]=prima[p]||(p[0]==='c'?S.r[p]:{x:1});prima=null;scrivi(m);disegna();avviso('Annullato');clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,1200)}
+function scrivi(m){ // m: {percorso: dati}. Ritorna i valori di prima, per "Annulla", o null se non salvata.
+  const v={},q={...S.q};for(const p in m){v[p]=S.r[p]||null;S.r[p]={...m[p],u:Math.max(Date.now(),(S.r[p]?.u||0)+1)};S.q[p]=1}
+  if(!salva()){for(const p in v)if(v[p])S.r[p]=v[p];else delete S.r[p];S.q=q;return null} // non salvata: si torna a prima
+  for(const p in m)delete S.z[p];Sinc.manda();return v}
+function cambia(msg,m){const v=scrivi(m);if(v)prima=v;disegna();if(v)avviso(msg,true);return!!v}
+function annulla(){if(!prima)return;const m={};for(const p in prima)m[p]=prima[p]||(p[0]==='c'?S.r[p]:{x:1});if(!scrivi(m))return;prima=null;disegna();avviso('Annullato');clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,1200)}
 
 /* ---------- Lettura della nota ---------- */
 const IMP='(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d+[.,]\\d{1,2}|\\d+)\\s*€?$';
@@ -56,6 +68,8 @@ const impronta=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(const ch of s){const c=ch.c
 function nuove(){const r=leggi($('nota').value,+$('anno').value||new Date().getFullYear()),gia={};for(const x of spese()){const c=x.d+'|'+x.n.toLowerCase()+'|'+x.c;gia[c]=(gia[c]||0)+1}
   r.nuove=r.voci.filter(x=>gia[x.ch]>0?(gia[x.ch]--,false):true);return r}
 
+const conLimite=(u,o,ms)=>{const c=new AbortController,t=setTimeout(()=>c.abort(),ms);return fetch(u,{...o,signal:c.signal}).finally(()=>clearTimeout(t))};
+
 /* ---------- Sincronizzazione (Firebase Realtime Database) ---------- */
 const Sinc={col:null,es:null,pronto:false,stato:'',tentativo:0,battito:0,inVolo:false,
   init(){try{const c=JSON.parse(localStorage.getItem(KC));if(c&&this.url(c.u)&&/^[a-z0-9]{24,64}$/.test(c.c))this.col=c}catch{}
@@ -66,30 +80,30 @@ const Sinc={col:null,es:null,pronto:false,stato:'',tentativo:0,battito:0,inVolo:
   base(){return`${this.col.u}/spese/${this.col.c}.json`},
   di(s){this.stato=s;mostraStato()},
   chiudi(){clearTimeout(this.tentativo);this.es?.close();this.es=null;this.pronto=false},
-  apri(){this.chiudi();if(!this.col)return this.di('');if(!navigator.onLine)return this.di('In attesa di internet');
+  apri(){this.chiudi();if(rotto!==null)return;if(!this.col)return this.di('');if(!navigator.onLine)return this.di('In attesa di internet');
     this.battito=Date.now();this.di('Collegamento in corso');const es=this.es=new EventSource(this.base());
     const ric=e=>{if(es!==this.es)return;this.battito=Date.now();let o;try{o=JSON.parse(e.data)}catch{return}if(!o)return;const iniz=!this.pronto&&e.type==='put'&&o.path==='/';this.unisci(o.path,o.data,iniz);if(iniz){this.pronto=true}this.manda()};
     es.addEventListener('put',ric);es.addEventListener('patch',ric);es.addEventListener('keep-alive',()=>this.battito=Date.now());
     for(const t of['cancel','auth_revoked'])es.addEventListener(t,()=>this.errore(es));es.onerror=()=>this.errore(es)},
   async errore(es){if(es!==this.es)return;this.chiudi();let m='In attesa di internet';
-    try{const r=await fetch(this.base()+'?shallow=true',{cache:'no-store'});m=r.status===401||r.status===403?'Accesso negato: controlla le regole del database':r.status===404?'Database non trovato: controlla l\'indirizzo':'Collegamento in corso'}catch{}
+    try{const r=await conLimite(this.base()+'?shallow=true',{cache:'no-store'},15000);m=r.status===401||r.status===403?'Accesso negato: controlla le regole del database':r.status===404?'Database non trovato: controlla l\'indirizzo':'Collegamento in corso'}catch{}
     if(this.es||!this.col)return;this.di(m);clearTimeout(this.tentativo);this.tentativo=setTimeout(()=>this.apri(),8000)},
   unisci(path,dati,iniziale){ // porta tutto a "gruppo/id" e tiene la modifica piu recente
     const arr={},giu=(p,d)=>{const s=p.split('/').filter(Boolean);if(s.length>=2){if(s.length===2)arr[s.join('/')]=d;return}if(d&&typeof d==='object')for(const k in d)giu(s.concat(k).join('/'),d[k])};giu(path,dati);
     let cambi=0;for(const p in arr){const r=valida(p,arr[p]);if(!r)continue;const l=S.r[p];
-      if(!l||r.u>l.u||r.u===l.u&&JSON.stringify(r)>JSON.stringify(l)){S.r[p]=r;delete S.q[p];cambi++}else if(l.u===r.u)delete S.q[p];else S.q[p]=1}
+      if(!l||r.u>l.u||r.u===l.u&&JSON.stringify(r)>JSON.stringify(l)){S.r[p]=r;delete S.q[p];delete S.z[p];cambi++}else if(l.u===r.u)delete S.q[p];else S.q[p]=1}
     if(iniziale)for(const p in S.r)if(!(p in arr))S.q[p]=1;
     salva();if(cambi)disegna()},
   async manda(){if(!this.col)return;if(!this.pronto||this.inVolo)return mostraStato();
     const ps=Object.keys(S.q).filter(p=>S.r[p]).slice(0,400);if(!ps.length)return this.di('Sincronizzato');
     this.inVolo=true;this.di('Invio in corso');const b={},c=this.col;for(const p of ps)b[p]=S.r[p];let ok=false;
-    try{const r=await fetch(this.base()+'?print=silent',{method:'PATCH',body:JSON.stringify(b)});ok=r.ok}catch{}
+    try{const r=await conLimite(this.base()+'?print=silent',{method:'PATCH',body:JSON.stringify(b)},30000);ok=r.ok}catch{}
     this.inVolo=false;if(c!==this.col)return;
     if(!ok)return this.errore(this.es);
     for(const p of ps)if(S.r[p]?.u===b[p].u)delete S.q[p];salva();this.manda()},
   collega(u,c){this.chiudi();this.col={u,c};try{localStorage.setItem(KC,JSON.stringify(this.col))}catch{}for(const p in S.r)S.q[p]=1;salva();this.apri();disegna()},
   scollega(){this.chiudi();this.col=null;try{localStorage.removeItem(KC)}catch{}this.di('');disegna()},
-  link(){return location.href.split('#')[0]+'#collega='+btoa(JSON.stringify(this.col)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
+  link(){return location.href.split('#')[0]+'#collega='+btoa(JSON.stringify({u:this.col.u,c:this.col.c})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
   leggiLink(t){const m=String(t).match(/#collega=([\w-]+)/);if(!m)return null;try{const o=JSON.parse(atob(m[1].replace(/-/g,'+').replace(/_/g,'/'))),u=this.url(o.u);return u&&/^[a-z0-9]{24,64}$/.test(o.c)?{u,c:o.c}:null}catch{return null}}};
 
 /* ---------- Schermate ---------- */
@@ -113,7 +127,7 @@ function comeNota(a){ // mese al centro, puntini fino all'importo allineato a de
 function notaV(){const vuota=!$('nota').value.trim(),r=nuove(),g=r.voci.length-r.nuove.length;$('annoR').hidden=vuota||r.conAnno;
   $('importa').hidden=!r.nuove.length;$('importa').textContent=r.nuove.length===1?'Aggiungi 1 spesa':`Aggiungi ${r.nuove.length} spese`;
   $('esito').innerHTML=vuota?'':r.tot.filter(t=>t[0]===t[1]).map(t=>`<p class="ok">Totale ${eur(t[0])} €: torna.</p>`).join('')+r.tot.filter(t=>t[0]!==t[1]).map(t=>`<p class="ko">Totale scritto ${eur(t[0])} €, somma delle righe ${eur(t[1])} €.</p>`).join('')+(r.no.length?`<div class="ko">Righe non capite, da aggiungere a mano:${r.no.map(x=>'<br>'+esc(x)).join('')}</div>`:'')+(g?`<p class="ok">${g===1?'1 spesa già presente: non viene ripetuta.':g+' spese già presenti: non vengono ripetute.'}</p>`:'')+r.nuove.map(x=>`<div class="r"><span>${esc(x.n)}<small>${+x.d.slice(8)} ${M[+x.d.slice(5,7)-1]} ${x.d.slice(0,4)}, ${esc(x.k)}</small></span><b>${eur(x.c)}</b></div>`).join('')}
-function mostraStato(){const n=Object.keys(S.q).length,s=Sinc.col?Sinc.stato+(n&&!/^(Invio|Sincr)/.test(Sinc.stato)?` (${n} da inviare)`:''):'';$('stato').textContent=s;$('sstato').textContent=s||'Non attiva: i dati stanno solo su questo dispositivo.';$('sstato').className=/negato|non trovato/.test(s)?'ko':'ok'}
+function mostraStato(){const z=Object.keys(S.z).length;$('scarti').hidden=!z;$('scarti').textContent=z===1?'1 voce non leggibile: tenuta da parte, è nella copia di sicurezza.':z+' voci non leggibili: tenute da parte, sono nella copia di sicurezza.';const n=Object.keys(S.q).length,s=Sinc.col?Sinc.stato+(n&&!/^(Invio|Sincr)/.test(Sinc.stato)?` (${n} da inviare)`:''):'';$('stato').textContent=s;$('sstato').textContent=s||'Non attiva: i dati stanno solo su questo dispositivo.';$('sstato').className=/negato|non trovato/.test(s)?'ko':'ok'}
 function scontrino(){const k=del(mese).length?mese:ultimoMese(),a=k?del(k):[];
   $('sr').innerHTML=a.length?`<p class="sm">${nomeMese(k)}</p>`+a.slice(-5).map(x=>`<p><span>${esc(x.n)}</span><b>${eur(x.c)}</b></p>`).join('')+`<p class="t"><span>Totale</span><b>${eur(somma(a))}</b></p>`:'<p class="sm">Ancora nessuna spesa</p>'}
 function disegna(){const a=del(mese),t=somma(a),[i,d]=eur(t).split(',');
@@ -179,28 +193,42 @@ $('f').onsubmit=e=>{e.preventDefault();const c=cents($('imp').value),n=titolo($(
   const er=!c?"Scrivi l'importo, per esempio 34,50":!n?'Scrivi dove o cosa':!/^\d{4}-\d\d-\d\d$/.test(d)?'Scegli il giorno':'';$('err').hidden=!er;$('err').textContent=er;if(er){$('err').scrollIntoView({block:'nearest'});return}
   const k=nc?(categorie().find(z=>z.toLowerCase()===nc.toLowerCase())||cap(nc)):sel||categ(n),m={};
   if(!categorie().includes(k))m['c/'+esa(k)]={n:k};if(k!==categ(n))m['i/'+esa(n)]={k};m['v/'+(edit?edit.id:casuale(16))]={d,n,k,c};
-  const cor=!!edit;$('dlg').close();mese=d.slice(0,7);filtro='';$('cerca').value='';vista='spese';cambia(cor?'Spesa corretta':'Spesa aggiunta',m)};
+  const m0=mese;mese=d.slice(0,7);filtro='';$('cerca').value='';vista='spese';if(!cambia(edit?'Spesa corretta':'Spesa aggiunta',m)){mese=m0;disegna();$('err').textContent='Memoria piena: spesa non salvata.';$('err').hidden=false;$('err').scrollIntoView({block:'nearest'});return}$('dlg').close()};
 $('importa').onclick=()=>{const r=nuove().nuove;if(!r.length)return;const m={};for(const x of r){let nr=x.nr,id;do id=impronta(x.ch+'|'+nr++);while(m['v/'+id]||S.r['v/'+id]&&!S.r['v/'+id].x);m['v/'+id]={d:x.d,n:x.n,k:x.k,c:x.c}}
-  mese=r[r.length-1].d.slice(0,7);filtro='';$('cerca').value='';$('nota').value='';vista='spese';cambia(r.length===1?'1 spesa aggiunta':r.length+' spese aggiunte',m);scrollTo(0,0)};
+  const m0=mese;mese=r[r.length-1].d.slice(0,7);filtro='';$('cerca').value='';vista='spese';if(!cambia(r.length===1?'1 spesa aggiunta':r.length+' spese aggiunte',m)){mese=m0;vista='nota';disegna();return}$('nota').value='';scrollTo(0,0)};
 $('copia').onclick=()=>{const t=$('out').textContent;copia(t,t.split('\n').map(l=>`<div><b>${esc(l)||'<br>'}</b></div>`).join(''),'Nota copiata',$('out'))};
 $('cond').onclick=()=>condividi({text:$('out').textContent});
 $('csv').onclick=()=>{const q=s=>'"'+(/^[=+\-@]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"';
   dai(`spese-${per==='mese'?mese:mese.slice(0,4)}.csv`,'\ufeffData;Voce;Categoria;Importo\r\n'+esporta().map(x=>[x.d.split('-').reverse().join('/'),q(x.n),q(x.k),eur(x.c).replace(/\./g,'')].join(';')).join('\r\n')+'\r\n','text/csv')};
 const errC=s=>{$('cerr').hidden=!s;$('cerr').textContent=s};
 $('attiva').onclick=()=>{const u=Sinc.url($('dburl').value);if(!u)return errC("Indirizzo non valido. Deve iniziare con https:// e finire con firebasedatabase.app");errC('');$('dburl').value='';Sinc.collega(u,casuale(32))};
-$('unisci').onclick=()=>{const o=Sinc.leggiLink($('linkin').value);if(!o)return errC('Link non valido: incollalo intero.');errC('');$('linkin').value='';Sinc.collega(o.u,o.c)};
+$('unisci').onclick=()=>{const o=Sinc.leggiLink($('linkin').value);if(!o)return errC('Link non valido: incollalo intero.');errC('');if(!okLink())return;$('linkin').value='';Sinc.collega(o.u,o.c)};
 $('copial').onclick=()=>copia(Sinc.link(),'','Link copiato');$('condl').onclick=()=>condividi({text:Sinc.link()});
 $('stacca').onclick=()=>{if(confirm('Scollegare questo dispositivo? Le spese restano qui, ma non si aggiornano più con gli altri.'))Sinc.scollega()};
-$('bkp').onclick=()=>dai(`copia-spese-${oggi()}.json`,JSON.stringify({app:'spese-di-casa',versione:VERSIONE,r:S.r}),'application/json');
+$('bkp').onclick=()=>dai(`copia-spese-${oggi()}.json`,JSON.stringify({app:'spese-di-casa',versione:VERSIONE,r:S.r,...(Object.keys(S.z).length&&{z:S.z})}),'application/json');
 $('rip').onclick=()=>$('file').click();
-$('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;try{const o=JSON.parse(await f.text());if(o.app!=='spese-di-casa')throw 0;const m={};for(const p in o.r){const r=valida(p,o.r[p]);if(r&&!r.x&&(!S.r[p]||S.r[p].x)){delete r.u;m[p]=r}}
-  const n=Object.keys(m).filter(p=>p[0]==='v').length;if(Object.keys(m).length)cambia(n===1?'1 spesa recuperata':n+' spese recuperate',m);else avviso('Niente da recuperare: c\'è già tutto')}catch{avviso('File non valido')}};
+$('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;const r0=rotto,dice=s=>{if(r0===null)avviso(s);else{$('rerr').textContent=s;$('rerr').hidden=false}};let o;try{o=JSON.parse(await f.text());if(o.app!=='spese-di-casa'||!ogg(o.r))throw 0}catch{return dice('File non valido')}
+  if(r0!==null){rotto=null;S=vuoto()}
+  const m={};for(const p in o.r){const r=valida(p,o.r[p]);if(r&&!r.x&&(!S.r[p]||S.r[p].x)){delete r.u;m[p]=r}}
+  const tot=Object.keys(m).length,n=Object.keys(m).filter(p=>p[0]==='v').length;let ok=false;if(tot)ok=cambia(n===1?'1 spesa recuperata':n+' spese recuperate',m);
+  if(r0!==null){if(ok)return risolto();rotto=r0;S=vuoto();disegna();return dice(tot?'Memoria piena: dati non recuperati':'Nel file non c\'è niente da recuperare')}
+  if(!tot)avviso('Niente da recuperare: c\'è già tutto')};
 $('agg').onclick=async()=>{if(!navigator.onLine)return avviso('Serve internet per aggiornare');try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch{}location.reload()};
-function daLink(){const o=Sinc.leggiLink(location.hash);if(!o||Sinc.col&&Sinc.col.c===o.c&&Sinc.col.u===o.u)return;if(confirm('Collegare questo dispositivo alle spese di casa condivise?')){Sinc.collega(o.u,o.c);avviso('Dispositivo collegato')}}
+function okLink(){const n=spese().length;return confirm('Collegare questo dispositivo al gruppo del link?\n\n'+(Sinc.col?'Il collegamento di adesso finisce.\n\n':'')+(n?(n===1?'La spesa che è qui viene copiata':`Le ${n} spese che sono qui vengono copiate`)+' nel database del link. ':'')+'Chi ha quel link vede e modifica le spese.')}
+// Il link contiene il codice: letto una volta, si toglie dall'indirizzo
+function daLink(){if(rotto!==null||!location.hash.startsWith('#collega='))return;const o=Sinc.leggiLink(location.hash);history.replaceState(null,'',location.pathname+location.search);
+  if(!o)return avviso('Link non valido');if(Sinc.col&&Sinc.col.c===o.c&&Sinc.col.u===o.u)return;if(okLink()){Sinc.collega(o.u,o.c);avviso('Dispositivo collegato')}}
+
+/* ---------- Dati non leggibili ---------- */
+function mostraRotto(){const d=$('rot');if(rotto===null){if(d.open)d.close();return}$('rnuovo').textContent=Sinc.col?'Riprendi dal database condiviso':'Ricomincia da zero';$('rerr').hidden=true;if(!d.open)d.showModal()}
+const risolto=()=>{mostraRotto();disegna();Sinc.apri();daLink()};
+$('rot').oncancel=e=>e.preventDefault();$('rot').onclose=()=>{if(rotto!==null)mostraRotto()};
+$('rscar').onclick=()=>dai(`dati-rovinati-spese-${oggi()}.txt`,rotto,'text/plain');$('rcop').onclick=()=>$('file').click();
+$('rnuovo').onclick=()=>{if(!confirm('I dati rovinati vengono tolti da questo dispositivo. Hai già salvato il file rovinato?'))return;const r=rotto;rotto=null;S=vuoto();if(!salva()){rotto=r;return}risolto()};
 addEventListener('hashchange',daLink);
-addEventListener('storage',e=>{if(e.key===K){carica();disegna()}});
+addEventListener('storage',e=>{if(e.key===K){carica();disegna();mostraRotto();if(rotto===null&&!Sinc.es)Sinc.apri()}});
 let giornoAperto=oggi();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&oggi()!==giornoAperto){if(mese===giornoAperto.slice(0,7))mese=oggi().slice(0,7);giornoAperto=oggi();disegna()}});
 
-carica();$('ver').textContent='Versione '+VERSIONE;$('anno').value=new Date().getFullYear();disegna();home(true);Sinc.init();disegna();daLink();
+carica();$('ver').textContent='Versione '+VERSIONE;$('anno').value=new Date().getFullYear();disegna();home(true);Sinc.init();disegna();mostraRotto();daLink();
 navigator.storage?.persist?.().catch(()=>{});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

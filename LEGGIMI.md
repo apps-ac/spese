@@ -1,6 +1,6 @@
 # Spese di casa
 
-Versione 1.1.0
+Versione 1.1.1
 
 App per segnare le spese di casa su iPad e iPhone, con sincronizzazione in diretta e uso senza internet.
 
@@ -22,14 +22,18 @@ Nei file non c'è nessuna spesa e nessun indirizzo di database: stanno solo sui 
 ## Sincronizzazione
 
 1. Su console.firebase.google.com crea un progetto, poi Realtime Database.
-2. In Regole incolla `regole-firebase.json` e pubblica.
+2. In Regole sostituisci tutto con `regole-firebase.json` e pubblica. Vale per tutte e due le app, Spese di casa e Misura parametri.
 3. Nell'app: Impostazioni, incolla l'indirizzo del database, Attiva.
 4. Copia il link e aprilo (o incollalo in Impostazioni) sull'altro dispositivo.
+
+Il codice si toglie da solo dall'indirizzo dopo l'apertura. Se l'app è già sulla schermata Home, incolla il link in Impostazioni.
 
 Chi ha il link vede e modifica le spese: non va pubblicato.
 
 ## Regole di lavoro
 
+- `regole-firebase.json` è lo stesso file in `spese` e `salute` e vale per tutte e due: tenerli uguali.
+- La pagina carica solo i propri file e parla solo con Firebase (`Content-Security-Policy` in `index.html`).
 - A ogni modifica alzare la versione in `app.js`, `sw.js` e qui.
 - Non cambiare le chiavi `spese-di-casa-v1` e `spese-di-casa-collegamento`: contengono i dati.
 - Mai mettere spese, link o codici nel repository.
