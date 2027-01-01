@@ -1,6 +1,6 @@
 # Spese di casa
 
-Versione 1.0.0
+Versione 1.1.0
 
 App per segnare le spese di casa su iPad e iPhone, con sincronizzazione in diretta e uso senza internet.
 

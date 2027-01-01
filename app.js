@@ -1,5 +1,5 @@
 'use strict';
-const VERSIONE='1.0.0';
+const VERSIONE='1.1.0';
 const $=i=>document.getElementById(i),K='spese-di-casa-v1',KC='spese-di-casa-collegamento';
 const M='gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre'.split(' ');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -32,7 +32,7 @@ let prima=null;
 function scrivi(m){ // m: {percorso: dati}. Ritorna i valori di prima, per "Annulla".
   const v={};for(const p in m){v[p]=S.r[p]||null;S.r[p]={...m[p],u:Math.max(Date.now(),(S.r[p]?.u||0)+1)};S.q[p]=1}salva();Sinc.manda();return v}
 function cambia(msg,m){prima=scrivi(m);disegna();avviso(msg,true)}
-function annulla(){if(!prima)return;const m={};for(const p in prima)m[p]=prima[p]||(p[0]==='c'?S.r[p]:{x:1});prima=null;scrivi(m);disegna();$('toast').hidden=true}
+function annulla(){if(!prima)return;const m={};for(const p in prima)m[p]=prima[p]||(p[0]==='c'?S.r[p]:{x:1});prima=null;scrivi(m);disegna();avviso('Annullato');clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,1200)}
 
 /* ---------- Lettura della nota ---------- */
 const IMP='(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d+[.,]\\d{1,2}|\\d+)\\s*€?$';
@@ -103,7 +103,7 @@ const giorno=d=>{const[a,b,c]=d.split('-').map(Number);return cap(new Date(a,b-1
 const TAB=[['spese','Spese'],['riep','Riepilogo'],['nota','Nota'],['esp','Esporta']];
 const ultimoMese=()=>spese().reduce((m,x)=>x.d.slice(0,7)>m?x.d.slice(0,7):m,'');
 function lista(){const q=$('cerca').value.trim().toLowerCase(),tutte=del(mese),a=tutte.filter(x=>(!filtro||x.k===filtro)&&(!q||x.n.toLowerCase().includes(q)));let g='';const u=ultimoMese();
-  $('lista').innerHTML=((filtro||q)&&a.length?`<p class="ok">${a.length===1?'1 spesa':a.length+' spese'}: ${eur(somma(a))} €</p>`:'')+(a.map(x=>{const h=x.d!==g?`<p class="g">${giorno(x.d)}</p>`:'';g=x.d;return h+`<button class="r" data-id="${esc(x.id)}"><span>${esc(x.n)}<small>${esc(x.k)}</small></span><b>${eur(x.c)}</b></button>`}).join('')||`<p class="ok">${tutte.length?'Nessuna spesa trovata.':'Nessuna spesa in questo mese.'}</p>`+(!tutte.length&&u&&u!==mese?`<button class="sec" data-vm="${u}">Vai a ${nomeMese(u)}</button>`:''))}
+  $('lista').innerHTML=((filtro||q)&&a.length?`<p class="ok">${a.length===1?'1 spesa':a.length+' spese'}: ${eur(somma(a))} €</p>`:'')+(a.map(x=>{const h=x.d!==g?`<p class="g">${giorno(x.d)}</p>`:'';g=x.d;return h+`<div class="sw" data-id="${esc(x.id)}"><button class="rm" tabindex="-1" aria-hidden="true">Elimina</button><button class="r" data-id="${esc(x.id)}"><span>${esc(x.n)}<small>${esc(x.k)}</small></span><b>${eur(x.c)}</b></button></div>`}).join('')||`<p class="ok">${tutte.length?'Nessuna spesa trovata.':'Nessuna spesa in questo mese.'}</p>`+(!tutte.length&&u&&u!==mese?`<button class="sec" data-vm="${u}">Vai a ${nomeMese(u)}</button>`:''))}
 const esporta=()=>del(per==='mese'?mese:mese.slice(0,4));
 const cx=document.createElement('canvas').getContext('2d');cx.font='600 17px -apple-system,system-ui,sans-serif';const lar=t=>cx.measureText(t).width;
 function comeNota(a){ // mese al centro, puntini fino all'importo allineato a destra
@@ -143,15 +143,38 @@ async function dai(nome,testo,tipo){const f=new File([testo],nome,{type:tipo});
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=nome;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 const condividi=async o=>{try{await navigator.share(o)}catch(e){if(e.name!=='AbortError')avviso('Condivisione non riuscita')}};
 
+/* Trascinare una riga di lato per eliminarla (come nel diario del cibo): una sola aperta alla volta */
+function swipe(box,via){
+  const W=104;let open=null,s=null,block=false,hit=null;
+  const set=(r,x)=>{r.classList.toggle('on',x!==0);r.classList.toggle('dx',x>0);const a=Math.min(Math.abs(x),r.offsetWidth*.52),e=r.querySelector('.r');e.style.width=x?`calc(100% - ${a}px)`:'';e.style.marginLeft=x>0?a+'px':'';r.style.height=x?r.dataset.h+'px':'';
+    const b=r.querySelector('.rm');b.textContent=Math.abs(x)>r.offsetWidth*.6?'Rilascia: elimina':'Elimina';b.tabIndex=x?0:-1;x?b.removeAttribute('aria-hidden'):b.setAttribute('aria-hidden','true')};
+  const close=()=>{if(open){const r=open;open=null;r.dataset.x=0;const e=r.querySelector('.r');e.style.width='100%';e.style.marginLeft='';setTimeout(()=>{if(r!==open&&!r.classList.contains('drag'))set(r,0)},200)}};
+  const togli=r=>{open=null;if(!r.isConnected||r.dataset.via)return;r.dataset.via=1;r.style.height=r.offsetHeight+'px';r.offsetHeight;r.style.height=0;r.style.opacity=0;setTimeout(()=>via(r.dataset.id),200)};
+  box.addEventListener('pointerdown',e=>{block=false;hit=null;const r=e.target.closest('.sw');if(!r){close();return}if(open&&open!==r)close();if(e.button||r.dataset.via)return;if(e.target.closest('.rm')){hit={r,x:e.clientX,y:e.clientY};return}s={r,x:e.clientX,y:e.clientY,b:+r.dataset.x||0,go:false,id:e.pointerId}});
+  box.addEventListener('pointermove',e=>{if(!s||e.pointerId!==s.id)return;if(!s.r.isConnected){s=null;return}const dx=e.clientX-s.x;
+    if(!s.go){if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(e.clientY-s.y))return;s.go=true;if(!s.r.classList.contains('on'))s.r.dataset.h=s.r.offsetHeight;s.r.classList.add('drag');try{s.r.setPointerCapture(s.id)}catch{}}
+    s.d=s.b+dx;set(s.r,s.d)});
+  const end=e=>{if(!s||e.pointerId!==s.id)return;const{r,go,d=0,b}=s;s=null;if(!go||!r.isConnected)return;block=true;r.classList.remove('drag');
+    if(e.type==='pointercancel'){r.dataset.x=0;open=r;close();return}
+    if(Math.abs(d)>r.offsetWidth*.6){togli(r);return}
+    if(Math.abs(d)>W*.45&&!(b&&Math.abs(d)<Math.abs(b)-15)){const x=Math.sign(d)*W;open=r;r.dataset.x=x;set(r,x)}else{open=r;close()}};
+  box.addEventListener('pointerup',e=>{const h=hit;hit=null;if(h&&Math.hypot(e.clientX-h.x,e.clientY-h.y)<12){block=true;togli(h.r)}end(e)});box.addEventListener('pointercancel',end);
+  box.addEventListener('click',e=>{const r=e.target.closest('.sw');if(block){block=false;e.stopPropagation();e.preventDefault();return}
+    if(!r)return;if(e.target.closest('.rm')){togli(r);e.stopPropagation()}else if(+r.dataset.x){close();e.stopPropagation()}},true)}
+const elimina=id=>{const x=S.r['v/'+id];if(x&&!x.x)cambia('Eliminata: '+x.n+', '+eur(x.c)+' €',{['v/'+id]:{x:1}})};
+
 const cl=(id,f)=>$(id).onclick=e=>{const b=e.target.closest('button');if(b)f(b)};
 $('home').onclick=()=>vai('spese');$('casa').onclick=()=>home(true);$('imposta').onclick=()=>vai('imp');
 $('prev').onclick=()=>sposta(-1);$('next').onclick=()=>sposta(1);$('add').onclick=()=>apri();$('cerca').oninput=lista;$('nota').oninput=$('anno').oninput=notaV;
 cl('nav',b=>vai(b.dataset.v));cl('filtri',b=>{filtro=b.dataset.c;disegna()});cl('per',b=>{per=b.dataset.p;disegna()});
 cl('lista',b=>{if(b.dataset.vm){mese=b.dataset.vm;disegna()}else{const x=spese().find(v=>v.id===b.dataset.id);if(x)apri(x)}});
+swipe($('lista'),elimina);
 cl('rapidi',b=>{$('nome').value=b.dataset.n;sel=categ(b.dataset.n);catV()});cl('cats',b=>{sel=b.dataset.c;$('ncat').value='';catV()});
 $('nome').oninput=()=>{const n=$('nome').value.trim();sel=n?categ(titolo(n)):'';catV()};
 $('chiudi').onclick=()=>$('dlg').close();$('undo').onclick=annulla;
-$('del').onclick=()=>{const x=edit;$('dlg').close();cambia('Spesa eliminata',{['v/'+x.id]:{x:1}})};
+// Dopo uno swipe veloce il primo click puo perdersi: Annulla risponde al rilascio del dito
+$('undo').onpointerup=e=>{if(!e.button&&$('undo').contains(document.elementFromPoint(e.clientX,e.clientY)))annulla()};
+$('del').onclick=()=>{const x=edit;$('dlg').close();elimina(x.id)};
 $('f').onsubmit=e=>{e.preventDefault();const c=cents($('imp').value),n=titolo($('nome').value).slice(0,200),d=$('data').value,nc=$('ncat').value.trim().slice(0,80);
   const er=!c?"Scrivi l'importo, per esempio 34,50":!n?'Scrivi dove o cosa':!/^\d{4}-\d\d-\d\d$/.test(d)?'Scegli il giorno':'';$('err').hidden=!er;$('err').textContent=er;if(er){$('err').scrollIntoView({block:'nearest'});return}
   const k=nc?(categorie().find(z=>z.toLowerCase()===nc.toLowerCase())||cap(nc)):sel||categ(n),m={};

@@ -10,7 +10,7 @@
 @font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(barlow-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(barlow-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(barlow-condensed-latin-700-normal.woff2) format("woff2")}
-:root{color-scheme:light;--bg:#fff;--ink:#161512;--soft:#5a5a57;--line:#dededb;--pan:#f4f4f2;--tag:#ffd60a;--tink:#161512;--red:#c8201a}
+:root{color-scheme:light;--bg:#fff;--ink:#161512;--soft:#5a5a57;--line:#dededb;--pan:#f4f4f2;--tag:#0b57d0;--tink:#fff;--red:#c8201a}
 *{box-sizing:border-box;min-width:0}
 body{color-scheme:light;margin:0;background:var(--bg);color:var(--ink);font:500 18px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:100px}
 h1,h2,p{margin:0}h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:32px 0 12px}
@@ -67,6 +67,9 @@ main{padding-top:20px}
 .g{font-weight:700;color:var(--soft);margin:20px 0 2px;font-size:16px}
 .r{display:flex;width:100%;align-items:center;gap:12px;text-align:left;padding:10px 0;border-bottom:1px solid var(--line);border-radius:0;min-height:64px}
 .r span{flex:1;font-weight:600;font-size:20px;line-height:1.2;overflow-wrap:anywhere}.r small{display:block;font-weight:500;font-size:16px;color:var(--soft)}
+.sw{position:relative;overflow:hidden;margin:0 -16px;touch-action:pan-y;transition:height .2s,opacity .2s}
+.sw .rm{position:absolute;inset:0;width:100%;border-radius:0;background:var(--red);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:flex-end;padding:0 18px;visibility:hidden}.sw.dx .rm{justify-content:flex-start}.sw.on .rm{visibility:visible}
+.sw .r{position:relative;background:var(--bg);padding-inline:16px;transition:width .2s,margin .2s;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.sw.drag .r{transition:none}.sw.on .r{height:100%}.sw.on span,.sw.on small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .r b{font:700 27px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bar{margin-bottom:16px}.bar div{display:flex;justify-content:space-between;gap:12px;font-weight:600}.bar b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .bar i{display:block;height:20px;background:var(--tag);border-radius:3px;margin-top:5px;min-width:3px}
@@ -81,7 +84,7 @@ main{padding-top:20px}
 <input id="cerca" type="search" placeholder="Cerca negozio o voce" aria-label="Cerca">
 <div class="chips" id="filtri" style="margin-top:10px"></div>
 <div id="lista"></div>
-<p class="note" style="margin-top:20px">Tocca una spesa per correggerla o eliminarla.</p>
+<p class="note" style="margin-top:20px">Tocca una spesa per correggerla, trascinala di lato per eliminarla.</p>
 </section>
 <section id="v-riep" hidden><h2>Dove vanno i soldi</h2><div id="bcat"></div><h2>Per negozio o voce</h2><div id="bneg"></div><h2 id="tanno"></h2><div id="bmesi"></div></section>
 <section id="v-nota" hidden><h2>Incolla la nota dell'iPad</h2>
