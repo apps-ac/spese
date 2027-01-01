@@ -33,3 +33,4 @@ Chi ha il link vede e modifica le spese: non va pubblicato.
 - A ogni modifica alzare la versione in `app.js`, `sw.js` e qui.
 - Non cambiare le chiavi `spese-di-casa-v1` e `spese-di-casa-collegamento`: contengono i dati.
 - Mai mettere spese, link o codici nel repository.
+- Le modifiche le carica Claude direttamente su GitHub, dopo il "vai".
